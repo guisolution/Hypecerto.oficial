@@ -284,20 +284,14 @@ async def executar_publicacao(agendamento_id: int, db: Session) -> dict:
 
     except Exception as exc:
         logger.error(f"Erro ao publicar agendamento {agendamento_id}: {exc}")
-<<<<<<< HEAD
-        agendamento.status_envio = "erro"
-        agendamento.erro_mensagem = type(exc).__name__ + ": falha ao publicar (veja os logs do servidor)"
-        db.commit()
-=======
         db.rollback()  # garante sessão limpa antes de gravar o erro
         agendamento = db.query(Agendamento).filter(
             Agendamento.id == agendamento_id
         ).first()
         if agendamento:
             agendamento.status_envio = "erro"
-            agendamento.erro_mensagem = str(exc)
+            agendamento.erro_mensagem = type(exc).__name__ + ": falha ao publicar (veja os logs do servidor)"
             db.commit()
->>>>>>> 8867b08 (alteração no meta api)
 
         return {
             "success": False,
