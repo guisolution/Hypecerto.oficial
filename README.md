@@ -186,4 +186,4 @@ O front-end foi iniciado a partir de um template que incluía um servidor Node.j
 
 - Guilherme de Paula Inocêncio ([@guisolution](https://github.com/guisolution))
 - Felipe ([@FellipeOliveirax](https://github.com/FellipeOliveirax))
-- Reginaldo Filho ([@elchapo-ia(https://github.com/elchapo-ia))
+- Reginaldo Filho ([@elchapo-ia](https://github.com/elchapo-ia))
