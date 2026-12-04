@@ -3,7 +3,7 @@ schemas/schemas.py
 Schemas Pydantic para validação de request/response da API REST.
 Estrutura compatível com o que o frontend React consome via Axios/Fetch.
 """
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from typing import Optional, List, Any, Dict, Literal
 from datetime import datetime, timezone
 import re
@@ -58,16 +58,15 @@ class TokenResponse(BaseModel):
 
 
 class UsuarioResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     nome: str
     email: str
     telefone: Optional[str]
     foto_perfil: Optional[str] = None
-    ativo: bool = None
+    ativo: Optional[bool] = None
     criado_em: Optional[datetime] = None
-
-    class Config:
-        from_attributes = True
 
 
 # ═══════════════════════════════════════════════
@@ -75,6 +74,8 @@ class UsuarioResponse(BaseModel):
 # ═══════════════════════════════════════════════
 
 class ContaSocialResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     plataforma_id: Optional[int]
     nome_conta: Optional[str]
@@ -84,9 +85,6 @@ class ContaSocialResponse(BaseModel):
     ativa: bool
     plataforma_nome: Optional[str] = None
     criado_em: Optional[datetime]
-
-    class Config:
-        from_attributes = True
 
 
 PLATAFORMAS_PERMITIDAS = ("facebook", "instagram", "tiktok", "youtube", "whatsapp", "linkedin")
@@ -111,8 +109,19 @@ class ProjetoCreate(BaseModel):
     responsavel: Optional[str] = Field(default=None, max_length=255)
     descricao: Optional[str] = Field(default=None, max_length=5000)
 
+    @field_validator("nome_do_projeto")
+    @classmethod
+    def nome_projeto_valido(cls, v):
+        # rejeita nomes só com espaços
+        v = v.strip()
+        if not v:
+            raise ValueError("Nome do projeto não pode ser vazio")
+        return v
+
 
 class ProjetoResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id_projeto: int
     usuario_id: int
     nome_do_projeto: Optional[str] = None
@@ -123,9 +132,6 @@ class ProjetoResponse(BaseModel):
     status: Optional[str] = "ativo"
     nome_usuario: Optional[str] = None
 
-    class Config:
-        from_attributes = True
-
 
 # ═══════════════════════════════════════════════
 #  POSTAGENS
@@ -133,44 +139,51 @@ class ProjetoResponse(BaseModel):
 
 class PostagemCreate(BaseModel):
     titulo: Optional[str] = Field(default=None, max_length=500)
-    conteudo: str = Field(min_length=1, max_length=20000)
+    # Pode ficar vazio na criação: a mídia sobe depois em POST /posts/{id}/midia.
+    # A publicação exige texto OU mídia (validado em meta_api.py).
+    conteudo: str = Field(default="", max_length=20000)
     projeto_id: Optional[int] = None
     tags: Optional[List[int]] = []
+
+    @field_validator("conteudo", mode="before")
+    @classmethod
+    def _conteudo_null_vira_vazio(cls, v):
+        return "" if v is None else v
 
 
 class PostagemUpdate(BaseModel):
     titulo: Optional[str] = Field(default=None, max_length=500)
-    conteudo: Optional[str] = Field(default=None, min_length=1, max_length=20000)
+    conteudo: Optional[str] = Field(default=None, max_length=20000)
     # 'publicado' e 'erro' só são definidos pelo sistema ao publicar, nunca pelo cliente
     status: Optional[Literal["rascunho", "agendado"]] = None
     projeto_id: Optional[int] = None
 
 
 class MidiaResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     tipo: Optional[str]
     url: str
     nome_arquivo: Optional[str]
     mime_type: Optional[str]
 
-    class Config:
-        from_attributes = True
-
 
 class AgendamentoResumido(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     data_agendada: datetime
     status_envio: str
     plataforma_nome: Optional[str] = None
 
-    class Config:
-        from_attributes = True
-
 
 class PostagemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     titulo: Optional[str]
-    conteudo: str
+    conteudo: Optional[str] = ""
     status: str
     projeto_id: Optional[int]
     projeto_nome: Optional[str] = None
@@ -178,9 +191,6 @@ class PostagemResponse(BaseModel):
     agendamentos: List[AgendamentoResumido] = []
     criado_em: Optional[datetime]
     atualizado_em: Optional[datetime]
-
-    class Config:
-        from_attributes = True
 
 
 # ═══════════════════════════════════════════════
@@ -218,6 +228,8 @@ class AgendamentoUpdate(BaseModel):
 
 
 class AgendamentoResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     postagem_id: int
     conta_social_id: int
@@ -235,9 +247,6 @@ class AgendamentoResponse(BaseModel):
     plataforma_nome: Optional[str] = None
     channels: Optional[List[str]] = []
 
-    class Config:
-        from_attributes = True
-
 
 # ═══════════════════════════════════════════════
 #  META / PUBLICAÇÃO
@@ -252,6 +261,9 @@ class PublicarResponse(BaseModel):
     message: str
     post_id_externo: Optional[str] = None
     mock: bool = False
+    # Preenchidos quando a publicação falha (vêm de meta_api.executar_publicacao)
+    erro: Optional[str] = None
+    dica: Optional[str] = None
 
 
 # ═══════════════════════════════════════════════
@@ -279,13 +291,12 @@ class IAIdeiasRequest(BaseModel):
 
 
 class IAResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     tipo: str
     conteudo_gerado: str
     criado_em: Optional[datetime]
-
-    class Config:
-        from_attributes = True
 
 
 # ═══════════════════════════════════════════════
@@ -293,6 +304,8 @@ class IAResponse(BaseModel):
 # ═══════════════════════════════════════════════
 
 class MetricaResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     postagem_id: Optional[int]
     curtidas: int
@@ -302,9 +315,6 @@ class MetricaResponse(BaseModel):
     impressoes: int
     cliques: int
     data_coleta: Optional[datetime]
-
-    class Config:
-        from_attributes = True
 
 
 class DashboardMetricasResponse(BaseModel):
@@ -320,6 +330,8 @@ class DashboardMetricasResponse(BaseModel):
 
 
 class RelatorioResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     titulo: Optional[str]
     tipo: Optional[str]
@@ -327,9 +339,6 @@ class RelatorioResponse(BaseModel):
     periodo_fim: Optional[datetime]
     dados: Optional[Dict[str, Any]]
     criado_em: Optional[datetime]
-
-    class Config:
-        from_attributes = True
 
 
 # ═══════════════════════════════════════════════
